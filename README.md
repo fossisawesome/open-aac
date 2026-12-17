@@ -53,4 +53,4 @@ The site is built for the `/open-aac/` path on GitHub Pages. To serve it from th
 
 ## License
 
-[MIT](LICENSE)
+Open AAC is free software under the [GNU General Public License v3.0](LICENSE). You can use, share and change it, and any changed version you share must also be released under the GPL v3.

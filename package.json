@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "description": "A free, open-source AAC (augmentative and alternative communication) board that works offline and installs as an app.",
-  "license": "MIT",
+  "license": "GPL-3.0-only",
   "type": "module",
   "scripts": {
     "dev": "vite",
