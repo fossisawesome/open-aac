@@ -22,6 +22,7 @@
   let installPrompt: InstallPromptEvent | null = $state(null)
   let installed = $state(false)
   let toast = $state('')
+  let toastUndo: (() => void) | null = $state(null)
   let toastTimer: ReturnType<typeof setTimeout> | undefined
 
   $effect(() => save('settings', $state.snapshot(settings)))
@@ -34,10 +35,21 @@
   const allWords = $derived([...active.words, ...(customWords[active.id] ?? [])])
   const visibleWords = $derived(editing ? allWords : allWords.filter((w) => !hidden.has(w.id)))
 
-  function showToast(text: string) {
+  function showToast(text: string, undo: (() => void) | null = null) {
     toast = text
+    toastUndo = undo
     clearTimeout(toastTimer)
-    toastTimer = setTimeout(() => (toast = ''), 4000)
+    toastTimer = setTimeout(() => {
+      toast = ''
+      toastUndo = null
+    }, undo ? 7000 : 4000)
+  }
+
+  function undoToast() {
+    toastUndo?.()
+    toast = ''
+    toastUndo = null
+    clearTimeout(toastTimer)
   }
 
   function say(text: string) {
@@ -76,9 +88,15 @@
   }
 
   function deleteWord(word: Word) {
-    if (!confirm(`Delete “${word.label}”?`)) return
-    customWords = { ...customWords, [active.id]: (customWords[active.id] ?? []).filter((w) => w.id !== word.id) }
+    const categoryId = active.id
+    const before = customWords[categoryId] ?? []
+    const wasHidden = hidden.has(word.id)
+    customWords = { ...customWords, [categoryId]: before.filter((w) => w.id !== word.id) }
     hiddenIds = hiddenIds.filter((id) => id !== word.id)
+    showToast(`Deleted “${word.label}”.`, () => {
+      customWords = { ...customWords, [categoryId]: before }
+      if (wasHidden) hiddenIds = [...hiddenIds, word.id]
+    })
   }
 
   async function install() {
@@ -138,7 +156,19 @@
 
 <main class="app size-{settings.buttonSize}">
   <header class="top">
-    <h1><img src="{import.meta.env.BASE_URL}favicon.svg" alt="" width="36" height="36" /> Open AAC</h1>
+    <h1>
+      <svg viewBox="0 0 512 512" width="36" height="36" aria-hidden="true">
+        <rect width="512" height="512" rx="112" fill="#1f4e79" />
+        <path
+          d="M120 140h272a40 40 0 0 1 40 40v136a40 40 0 0 1-40 40H236l-84 64v-64h-32a40 40 0 0 1-40-40V180a40 40 0 0 1 40-40z"
+          fill="#fff"
+        />
+        <rect x="140" y="196" width="68" height="68" rx="14" fill="#f2c14e" />
+        <rect x="222" y="196" width="68" height="68" rx="14" fill="#5aa469" />
+        <rect x="304" y="196" width="68" height="68" rx="14" fill="#e07a3f" />
+      </svg>
+      Open AAC
+    </h1>
     <div class="tools">
       {#if installPrompt && !installed}
         <button type="button" class="tool" onclick={install}><span aria-hidden="true">⬇️</span> Install</button>
@@ -204,7 +234,12 @@
   </div>
 
   {#if toast}
-    <div class="toast" role="status">{toast}</div>
+    <div class="toast" role="status">
+      <span>{toast}</span>
+      {#if toastUndo}
+        <button type="button" class="undo" onclick={undoToast}>Undo</button>
+      {/if}
+    </div>
   {/if}
 </main>
 
@@ -400,7 +435,22 @@
     font-size: 1.1rem;
   }
 
+  .undo {
+    min-height: 40px;
+    padding: 0.3rem 0.9rem;
+    border: 2px solid #fff;
+    border-radius: 999px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
   .toast {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
     position: fixed;
     left: 50%;
     bottom: max(1rem, env(safe-area-inset-bottom));
